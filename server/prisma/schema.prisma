@@ -1,0 +1,221 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum Type {
+  DSA
+  HR
+  TECH
+}
+
+enum QuestionType {
+  MCQ
+  CODING
+  SCENARIO
+  BEHAVIORAL
+  SYSTEM_DESIGN
+}
+
+model User {
+  id               String            @id @default(uuid())
+  email            String            @unique
+  passwordHash     String?
+  role             Role              @default(STUDENT)
+  isVerified       Boolean           @default(false)
+  verificationToken String?
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  
+  profile          Profile?
+  practiceHistory  PracticeHistory[]
+  interviewSessions InterviewSession[]
+  roadmaps         UserRoadmap[]
+  achievements     UserAchievement[]
+  leaderboard      Leaderboard?
+  notifications    Notification[]
+  bookmarks        Bookmark[]
+  sessions         Session[]
+}
+
+model Profile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  avatarUrl      String?
+  college        String?
+  degree         String?
+  gradYear       Int?
+  skills         String[] // Array of strings
+  linkedin       String?
+  github         String?
+  portfolio      String?
+  resumeUrl      String?
+  resumeName     String?
+  xp             Int      @default(0)
+  points         Int      @default(0)
+  streak         Int      @default(0)
+  lastActiveDate DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model ResumeAnalysis {
+  id                 String   @id @default(uuid())
+  userId             String
+  resumeUrl          String
+  resumeName         String
+  atsScore           Int
+  grammarScore       Int
+  technicalSkills    Json     // Array of extracted technical skills
+  missingSkills      Json     // Array of recommended/missing skills
+  formattingFeedback Json     // Formatting suggestions
+  suggestions        Json     // Improvement bullet points
+  summary            String   @db.Text
+  strengths          Json     // Array of strengths
+  weaknesses         Json     // Array of weaknesses
+  pdfUrl             String?  // Cloudinary URL of generated report PDF
+  createdAt          DateTime @default(now())
+}
+
+model PracticeHistory {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           Type
+  language       String?
+  topic          String
+  difficulty     String
+  question       String   @db.Text
+  studentAnswer  String   @db.Text
+  score          Int
+  grammarScore   Int?
+  confidenceScore Int?
+  communicationScore Int?
+  professionalismScore Int?
+  improvedAnswer String?  @db.Text
+  feedback       String   @db.Text
+  createdAt      DateTime @default(now())
+}
+
+model InterviewSession {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role               String   // E.g. Frontend Engineer
+  experience         String   // Junior / Mid / Senior
+  difficulty         String
+  duration           Int      // in minutes
+  status             String   // IN_PROGRESS / COMPLETED
+  transcript         Json     // Conversation log: { role: 'interviewer'|'student', text: string }[]
+  score              Int?
+  technicalScore     Int?
+  communicationScore Int?
+  confidenceScore    Int?
+  behaviorScore      Int?
+  report             Json?    // Detailed suggestions, strengths, weaknesses, overall rating
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Question {
+  id             String       @id @default(uuid())
+  type           QuestionType
+  questionText   String       @db.Text
+  difficulty     String       // EASY / MEDIUM / HARD
+  topic          String
+  language       String?      // E.g. Javascript, C++, Python
+  constraints    Json?        // Array of string constraints for coding
+  examples       Json?        // Array of input/output/explanation
+  hints          Json?        // Array of hints
+  editorial      String?      @db.Text
+  referenceAnswer String?     @db.Text
+  options        Json?        // MCQ options: string[]
+  companyTags    String[]     // E.g. ['Google', 'Amazon']
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  bookmarks      Bookmark[]
+}
+
+model CompanyPrep {
+  id          String   @id @default(uuid())
+  companyName String   @unique
+  pattern     String   @db.Text
+  roadmap     Json     // Recommended topics, weightages, stages
+  tips        Json     // List of general & specific tips
+  createdAt   DateTime @default(now())
+}
+
+model UserRoadmap {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weakAreas          String[]
+  strongAreas        String[]
+  plan               Json     // Structured weekly / monthly schedule
+  estimatedReadiness Int      // Out of 100
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model UserAchievement {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeName   String
+  description String
+  iconUrl     String?
+  unlockedAt  DateTime @default(now())
+}
+
+model Leaderboard {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  xp        Int
+  points    Int
+  rank      Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  type      String   // REMINDER / REPORT / SYSTEM
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Bookmark {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, questionId])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}

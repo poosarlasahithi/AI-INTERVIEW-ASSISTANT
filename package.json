@@ -1,0 +1,11 @@
+{
+  "name": "interviewace-root",
+  "version": "1.0.0",
+  "description": "InterviewAce AI Root Workspace Coordinator",
+  "scripts": {
+    "dev": "npx concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "seed": "npm --prefix server run prisma:seed",
+    "db:push": "npm --prefix server run prisma:generate && npx --prefix server prisma db push"
+  }
+}
